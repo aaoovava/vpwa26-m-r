@@ -4,6 +4,7 @@ import ChannelInvitation from '#models/channel_invitation'
 import KickVote from '#models/kick_vote'
 import User from '#models/user'
 import db from '@adonisjs/lucid/services/db'
+import { getIo } from '#start/socket'
 
 export default class ChannelService {
   /**
@@ -97,6 +98,15 @@ export default class ChannelService {
       inviteeId: target.id,
       acknowledged: false,
     })
+
+     try {
+      getIo().to(`user_${target.id}`).emit('notification:invite', {
+        message: `You have been invited to #${channel.name}`,
+        channelId: channel.id,
+      })
+    } catch (e) {
+      console.error('Socket error:', e)
+    }
     return { message: 'Invitation sent.' }
   }
 

@@ -5,6 +5,7 @@ import ChannelMember from '#models/channel_member'
 import User from '#models/user'
 import { DateTime } from 'luxon'
 import db from '@adonisjs/lucid/services/db'
+import { getIo } from '#start/socket'
 
 // The lookbehind skips cases like "user@example.com" (a word char or "@" right before "@").
 // The 'g' flag ensures we find ALL mentions in the message.
@@ -58,6 +59,16 @@ export default class MessageService {
             await mention.save()
           }
         }
+      }
+
+      const io = getIo()
+
+      io.to(`channel_${channelId}`).emit('message:new', message)
+
+      if (message.mentions && message.mentions.length > 0) {
+        message.mentions.forEach((mention) => {
+          io.to(`user_${mention.userId}`).emit('notification:mention', message)
+        })
       }
       return message
     })
