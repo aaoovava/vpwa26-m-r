@@ -3,6 +3,7 @@ import server from '@adonisjs/core/services/server'
 import { Server, Socket } from 'socket.io'
 import User from '#models/user'
 import ChannelMember from '#models/channel_member'
+import { UserStatus } from '#enums/user_status'
 
 let io: Server | undefined
 
@@ -32,8 +33,15 @@ app.ready(async () => {
     }
   })
 
-  io.on('connection', (socket: Socket) => {
+  io.on('connection', async (socket: Socket) => {
     const user = socket.data.user
+
+    if (user.status !== UserStatus.DND) {
+        user.status = UserStatus.ONLINE
+        await user.save();
+        io?.emit('user:status-changed', { userId: user.id, status: user.status })
+    }
+
     console.log(`User connected: ${user.nickName} (${socket.id})`)
 
     socket.join(`user_${user.id}`)
@@ -88,7 +96,7 @@ app.ready(async () => {
       })
     })
 
-    socket.on('disconnect', () => {
+    socket.on('disconnect', async () => {
       console.log(`User disconnected: ${user.nickName}`)
 
       Array.from(socket.rooms).forEach((room) => {
@@ -101,6 +109,9 @@ app.ready(async () => {
           })
         }
       })
+      user.status = UserStatus.OFFLINE
+      await user.save()
+      io?.emit('user:status-changed', { userId: user.id, status: user.status })
     })
   })
 

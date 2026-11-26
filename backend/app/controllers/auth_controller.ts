@@ -2,6 +2,8 @@
 
 import type { HttpContext } from '@adonisjs/core/http'
 import User from '#models/user'
+import { UserStatus } from '#enums/user_status'
+import { NotificationPreference } from '#enums/notification_preference'
 
 export default class AuthController {
  /**
@@ -36,8 +38,8 @@ export default class AuthController {
       lastName: data.lastName,
       email: data.email,
       password: data.password,
-      status: 'online',
-      notificationPreference: 'all',
+      status: UserStatus.ONLINE,
+      notificationPreference: NotificationPreference.ALL,
     })
 
     const token = await User.accessTokens.create(user)

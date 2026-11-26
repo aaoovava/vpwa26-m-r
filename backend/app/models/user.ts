@@ -11,6 +11,9 @@ import ChannelMember from './channel_member.js'
 import Message from './message.js'
 import ChannelInvitation from './channel_invitation.js'
 
+import { UserStatus } from '#enums/user_status'
+import { NotificationPreference } from '#enums/notification_preference'
+
 const AuthFinder = withAuthFinder(() => hash.use('scrypt'), {
   uids: ['nickName'],
   passwordColumnName: 'password',
@@ -36,10 +39,10 @@ export default class User extends compose(BaseModel, AuthFinder) {
   declare password: string
 
   @column()
-  declare status: 'online' | 'dnd' | 'offline'
+  declare status: UserStatus
 
   @column()
-  declare notificationPreference: 'all' | 'mention'
+  declare notificationPreference: NotificationPreference
 
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime

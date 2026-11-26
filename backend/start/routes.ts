@@ -7,6 +7,7 @@ import { middleware } from '#start/kernel'
 const AuthController = () => import('#controllers/auth_controller')
 const ChannelsController = () => import('#controllers/channels_controller')
 const MessagesController = () => import('#controllers/messages_controller')
+const UsersController = () => import('#controllers/users_controller')
 
 // Swagger Docs
 router.get('/swagger', async () => AutoSwagger.default.docs(router.toJSON(), swagger))
@@ -45,4 +46,8 @@ router.group(() => {
   router.get('/invitations', [ChannelsController, 'getInvitations'])
   router.post('/invitations/:id/accept', [ChannelsController, 'acceptInvitation'])
   router.post('/invitations/:id/reject', [ChannelsController, 'rejectInvitation'])
+
+  // Users
+  router.patch('/users/me/status', [UsersController, 'updateStatus'])
+
 }).use(middleware.auth())
