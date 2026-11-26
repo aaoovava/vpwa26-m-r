@@ -1,5 +1,6 @@
 import type { HttpContext } from '@adonisjs/core/http'
 import { UserStatus } from '#enums/user_status'
+import { NotificationPreference } from '#enums/notification_preference'
 import { getIo } from '#start/socket'
 
 export default class UsersController {
@@ -33,6 +34,29 @@ export default class UsersController {
     return response.ok({
       message: 'Status updated successfully',
       status: user.status
+    })
+  }
+
+   /**
+   * @updatePreferences
+   * @tags Users
+   * @summary Update user notification preferences
+   * @requestBody {"notificationPreference": "mention"}
+   */
+  async updatePreferences({ request, auth, response }: HttpContext) {
+    const user = auth.user!
+    const { notificationPreference } = request.only(['notificationPreference'])
+
+    if (!Object.values(NotificationPreference).includes(notificationPreference)) {
+      return response.badRequest({ message: 'Invalid notification preference provided' })
+    }
+
+    user.notificationPreference = notificationPreference
+    await user.save()
+
+    return response.ok({
+      message: 'Preferences updated successfully',
+      notificationPreference: user.notificationPreference
     })
   }
 }

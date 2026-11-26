@@ -49,5 +49,6 @@ router.group(() => {
 
   // Users
   router.patch('/users/me/status', [UsersController, 'updateStatus'])
+  router.patch('/users/me/preferences', [UsersController, 'updatePreferences'])
 
 }).use(middleware.auth())
