@@ -46,7 +46,7 @@
 </template>
 
 <script setup lang="ts">
-import { onUnmounted, ref, watch } from 'vue';
+import { onMounted, onUnmounted, ref, watch } from 'vue';
 import { useQuasar } from 'quasar';
 import { useRouter } from 'vue-router';
 import ChannelList from '@/components/chat/ChannelList.vue';
@@ -54,6 +54,7 @@ import ChatInput from '@/components/chat/ChatInput.vue';
 import UserMenu from '@/components/chat/UserMenu.vue';
 import { useAuthStore } from '@/stores/auth-store';
 import { useChatStore } from '@/stores/chat-store';
+import { getSocket } from '@/boot/socket';
 import { parseInput } from '@/utils/command-parser';
 import ChannelMembersDialog from '@/components/chat/ChannelMembersDialog.vue';
 
@@ -66,55 +67,38 @@ const draft = ref('');
 const inputError = ref('');
 const submitting = ref(false);
 const membersDialogOpen = ref(false);
-let pollTimer: ReturnType<typeof setTimeout> | undefined;
-let pollVersion = 0;
-
-function stopPolling() {
-  pollVersion++;
-  clearTimeout(pollTimer);
-}
-
-async function poll(version: number, background: boolean) {
-  try {
-    await chat.refreshChannels(background);
-    if (version !== pollVersion) return;
-    const channelId = chat.activeChannel?.id;
-    if (channelId) await chat.fetchMessages(channelId, true);
-  } catch (error) {
-    if (version === pollVersion) {
-      chat.channelsError = error instanceof Error ? error.message : 'Unable to refresh chat.';
-    }
-  } finally {
-    // Schedule only after requests finish so slow requests cannot overlap cycles.
-    if (version === pollVersion) pollTimer = setTimeout(() => void poll(version, true), 3000);
-  }
-}
+onMounted(() => chat.setupSocketListeners());
 
 watch(
   () => [auth.currentUser?.id, auth.token],
   () => {
-    stopPolling();
     if (!auth.isAuthenticated) {
       chat.$reset();
       void router.replace({ name: 'login' });
       return;
     }
-    void poll(pollVersion, false);
+    chat.setupSocketListeners();
+    void chat.refreshChannels(false);
   },
   { immediate: true },
 );
 
 watch(
   () => chat.activeChannelId,
-  (channelId) => {
+  (channelId, oldId) => {
+    if (oldId) chat.leaveChannelRoom(oldId);
     chat.resetMessageView();
-    if (channelId) void chat.fetchMessages(channelId);
+    if (channelId) {
+      chat.joinChannelRoom(channelId);
+      void chat.fetchMessages(channelId);
+    }
   },
   { immediate: true, flush: 'sync' },
 );
 
 onUnmounted(() => {
-  stopPolling();
+  if (chat.activeChannelId) chat.leaveChannelRoom(chat.activeChannelId);
+  getSocket()?.off();
   chat.resetMessageView();
 });
 

@@ -5,6 +5,8 @@ import { useAuthStore } from '@/stores/auth-store';
 import { validateChannelName } from '@/utils/channel-name';
 import { api } from '@/boot/axios';
 import { isAxiosError } from 'axios';
+import { Notify } from 'quasar';
+import { getSocket } from '@/boot/socket';
 
 export const useChatStore = defineStore('chat', {
   state: (): {
@@ -12,6 +14,7 @@ export const useChatStore = defineStore('chat', {
     channelMembers: Record<string, ChannelMemberInfo[]>;
     activeChannelId: string | null;
     messages: Message[];
+    typingUsers: Record<string, { nickName: string; draft: string | null }>;
     pendingInvitations: ChannelInvitation[];
     channelsLoading: boolean;
     channelsError: string;
@@ -28,6 +31,7 @@ export const useChatStore = defineStore('chat', {
     channelMembers: {},
     activeChannelId: null,
     messages: [],
+    typingUsers: {},
     pendingInvitations: [],
     channelsLoading: false,
     channelsError: '',
@@ -75,6 +79,66 @@ export const useChatStore = defineStore('chat', {
   },
 
   actions: {
+    joinChannelRoom(channelId: string) {
+      getSocket()?.emit('channel:join', channelId);
+    },
+
+    leaveChannelRoom(channelId: string) {
+      getSocket()?.emit('typing:stop', channelId);
+      getSocket()?.emit('channel:leave', channelId);
+    },
+
+    setupSocketListeners() {
+      const socket = getSocket();
+      if (!socket) return;
+      // This socket's listeners belong to the chat store; replace them on setup.
+      socket.off();
+
+      socket.on('connect', () => {
+        this.typingUsers = {};
+        if (this.activeChannelId) this.joinChannelRoom(this.activeChannelId);
+        // Recover updates missed while the connection was unavailable.
+        void this.refreshChannels(true);
+        if (this.activeChannelId) void this.fetchMessages(this.activeChannelId, true);
+      });
+      socket.on('disconnect', () => {
+        this.typingUsers = {};
+      });
+      socket.on('message:new', (message: Message) => {
+        if (message.channelId !== this.activeChannelId) return;
+        if (!this.messages.some((item) => item.id === message.id)) {
+          this.messages.push(message);
+        }
+        if (this.activeChannel) this.activeChannel.lastMessageAt = message.createdAt;
+      });
+      socket.on('notification:mention', (message: Message) => {
+        Notify.create({
+          type: 'warning',
+          icon: 'alternate_email',
+          message: `${message.author.nickName}: ${message.text}`,
+          actions: [{ label: 'Open', handler: () => this.selectChannel(message.channelId) }],
+        });
+      });
+      socket.on('notification:invite', (data: { message: string; channelId: string }) => {
+        void this.fetchInvitations(true);
+        Notify.create({ type: 'positive', message: data.message });
+      });
+      socket.on('user:typing', (data: {
+        userId: string;
+        nickName: string;
+        isTyping: boolean;
+        draft: string | null;
+      }) => {
+        if (!this.activeChannelId) return;
+        if (data.isTyping) {
+          this.typingUsers[data.userId] = { nickName: data.nickName, draft: data.draft };
+        } else {
+          delete this.typingUsers[data.userId];
+        }
+      });
+      if (socket.connected && this.activeChannelId) this.joinChannelRoom(this.activeChannelId);
+    },
+
     async fetchChannels(background = false) {
       const auth = useAuthStore();
       const userId = auth.currentUser?.id;
@@ -313,6 +377,7 @@ export const useChatStore = defineStore('chat', {
     },
 
     resetMessageView() {
+      this.typingUsers = {};
       this.messagesRequestId = null;
       this.messagesLoading = false;
       this.messagesError = '';
@@ -333,8 +398,12 @@ export const useChatStore = defineStore('chat', {
       try {
         const { data } = await api.get<Message[]>(`/channels/${channelId}/messages`);
         if (!isCurrentRequest()) return;
-        // A full server snapshot replaces the current history without accumulating duplicates.
-        this.messages = data;
+        // Keep live messages received while this history request was in flight.
+        const byId = new Map(data.map((message) => [message.id, message]));
+        for (const message of this.messages) byId.set(message.id, message);
+        this.messages = [...byId.values()].sort(
+          (a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id),
+        );
         this.messagesError = '';
       } catch (error) {
         if (!isCurrentRequest()) return;
