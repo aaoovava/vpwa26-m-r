@@ -27,6 +27,8 @@ export const useChatStore = defineStore('chat', {
     messagesLoading: boolean;
     messagesError: string;
     messagesRequestId: string | null;
+    hasMoreMessages: boolean;
+    nextMessagesCursor: string | null;
   } => ({
     channels: [],
     channelMembers: {},
@@ -44,6 +46,8 @@ export const useChatStore = defineStore('chat', {
     messagesLoading: false,
     messagesError: '',
     messagesRequestId: null,
+    hasMoreMessages: true,
+    nextMessagesCursor: null,
   }),
 
   getters: {
@@ -131,7 +135,7 @@ export const useChatStore = defineStore('chat', {
         if (this.activeChannelId) this.joinChannelRoom(this.activeChannelId);
         // Recover updates missed while the connection was unavailable.
         void this.refreshChannels(true);
-        if (this.activeChannelId) void this.fetchMessages(this.activeChannelId, true);
+        if (this.activeChannelId) void this.fetchMessages(this.activeChannelId, undefined, true);
       });
       socket.on('disconnect', () => {
         this.typingUsers = {};
@@ -424,6 +428,8 @@ export const useChatStore = defineStore('chat', {
     },
 
     resetMessageView() {
+      this.hasMoreMessages = true;
+      this.nextMessagesCursor = null;
       this.typingUsers = {};
       this.messagesRequestId = null;
       this.messagesLoading = false;
@@ -431,22 +437,34 @@ export const useChatStore = defineStore('chat', {
       this.messages = [];
     },
 
-    async fetchMessages(channelId: string, background = false) {
+    async fetchMessages(channelId: string, cursor?: string, background = false) {
       const auth = useAuthStore();
       const token = auth.token;
       if (!token || this.activeChannel?.id !== channelId || this.messagesRequestId) return;
+      if (cursor && !this.hasMoreMessages) return;
       const requestId = crypto.randomUUID();
       this.messagesRequestId = requestId;
-      this.messagesLoading = !background;
+      this.messagesLoading = !cursor && !background;
       const isCurrentRequest = () =>
         this.messagesRequestId === requestId &&
         auth.token === token &&
         this.activeChannel?.id === channelId;
       try {
-        const { data } = await api.get<Message[]>(`/channels/${channelId}/messages`);
+        const params: { limit: number; before?: string } = { limit: 30 };
+        if (cursor) params.before = cursor;
+        const { data } = await api.get<Message[] | {
+          data: Message[];
+          meta: { hasMore: boolean; nextCursor: string | null };
+        }>(`/channels/${channelId}/messages`, { params });
         if (!isCurrentRequest()) return;
         // Keep live messages received while this history request was in flight.
-        const byId = new Map(data.map((message) => [message.id, message]));
+        const page = Array.isArray(data) ? data : data.data;
+        // A reconnect refreshes recent messages without losing the oldest loaded cursor.
+        if (!background || this.messages.length === 0) {
+          this.hasMoreMessages = Array.isArray(data) ? false : data.meta.hasMore;
+          this.nextMessagesCursor = Array.isArray(data) ? null : data.meta.nextCursor;
+        }
+        const byId = new Map(page.map((message) => [message.id, message]));
         for (const message of this.messages) byId.set(message.id, message);
         this.messages = [...byId.values()].sort(
           (a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id),
@@ -501,9 +519,7 @@ export const useChatStore = defineStore('chat', {
         text: content,
       });
       if (auth.token === token && this.activeChannel?.id === channelId) {
-        // Ignore any older GET response that may not include this just-saved message.
-        this.messagesRequestId = null;
-        this.messagesLoading = false;
+        // History requests merge live messages, so sending does not cancel an older page.
         this.messagesError = '';
         this.messages = [...this.messages.filter((message) => message.id !== data.id), data].sort(
           (a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id),

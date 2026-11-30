@@ -1,6 +1,7 @@
 import app from '@adonisjs/core/services/app'
 import server from '@adonisjs/core/services/server'
 import { Server, Socket } from 'socket.io'
+import { Secret } from '@adonisjs/core/helpers'
 import User from '#models/user'
 import ChannelMember from '#models/channel_member'
 import { UserStatus } from '#enums/user_status'
@@ -18,9 +19,9 @@ app.ready(async () => {
   io.use(async (socket, next) => {
     try {
       const token = socket.handshake.auth.token
-      if (!token) return next(new Error('Authentication error: Token missing'))
+      if (typeof token !== 'string' || !token) return next(new Error('Authentication error: Token missing'))
 
-      const accessToken = await User.accessTokens.verify(token)
+      const accessToken = await User.accessTokens.verify(new Secret(token))
       if (!accessToken) return next(new Error('Authentication error: Invalid token'))
 
       const user = await User.find(accessToken.tokenableId)
