@@ -3,6 +3,8 @@ import User from '#models/user'
 import Channel from '#models/channel'
 import ChannelMember from '#models/channel_member'
 import { randomUUID } from 'node:crypto'
+import { UserStatus } from '#enums/user_status'
+import { NotificationPreference } from '#enums/notification_preference'
 
 export default class extends BaseSeeder {
   async run() {
@@ -16,8 +18,8 @@ export default class extends BaseSeeder {
       lastName: 'Kováč',
       email: 'roman@test.sk',
       password,
-      status: 'online',
-      notificationPreference: 'all',
+      status: UserStatus.ONLINE,
+      notificationPreference: NotificationPreference.ALL,
     })
 
     const matej = await User.create({
@@ -27,8 +29,8 @@ export default class extends BaseSeeder {
       lastName: 'Horváth',
       email: 'matej@test.sk',
       password,
-      status: 'online',
-      notificationPreference: 'all',
+      status: UserStatus.ONLINE,
+      notificationPreference: NotificationPreference.ALL,
     })
 
     const carol = await User.create({
@@ -38,8 +40,8 @@ export default class extends BaseSeeder {
       lastName: 'Smith',
       email: 'carol@test.sk',
       password,
-      status: 'online',
-      notificationPreference: 'mention',
+      status: UserStatus.ONLINE,
+      notificationPreference: NotificationPreference.MENTION,
     })
 
     // 2. Створюємо канали
