@@ -13,9 +13,21 @@
         <q-list v-else separator>
           <q-item v-for="member in members" :key="member.id">
             <q-item-section avatar>
-              <q-avatar color="primary" text-color="white" size="36px">
-                {{ member.nickName.charAt(0).toUpperCase() }}
-              </q-avatar>
+              <div class="relative-position">
+                <q-avatar color="primary" text-color="white" size="36px">
+                  {{ member.nickName.charAt(0).toUpperCase() }}
+                </q-avatar>
+                <q-icon
+                  name="circle"
+                  size="12px"
+                  class="absolute-bottom-right"
+                  :color="getStatusColor(member.status)"
+                  :aria-label="`Status: ${statusOf(member).label}`"
+                  style="border: 2px solid white; border-radius: 50%"
+                >
+                  <q-tooltip>{{ statusOf(member).label }}</q-tooltip>
+                </q-icon>
+              </div>
             </q-item-section>
 
             <q-item-section>
@@ -28,14 +40,6 @@
             <q-item-section side>
               <div class="row items-center no-wrap">
                 <q-badge v-if="isCurrentUser(member)" color="primary" label="You" class="q-mr-sm" />
-                <q-icon
-                  :name="statusOf(member).icon"
-                  :color="statusOf(member).color"
-                  size="20px"
-                  :aria-label="`Status: ${statusOf(member).label}`"
-                >
-                  <q-tooltip>{{ statusOf(member).label }}</q-tooltip>
-                </q-icon>
               </div>
             </q-item-section>
           </q-item>
@@ -70,9 +74,13 @@ function isCurrentUser(member: ChannelMemberInfo): boolean {
   return member.id === auth.currentUser?.id;
 }
 
-// Prototype: the current user shows their real status, everyone else is offline
 function statusOf(member: ChannelMemberInfo) {
-  return getStatusOption(isCurrentUser(member) ? auth.currentUser?.status : 'offline');
+  return getStatusOption(member.status);
+}
+function getStatusColor(status: string) {
+  if (status === 'online') return 'green';
+  if (status === 'dnd') return 'orange';
+  return 'grey';
 }
 </script>
 

@@ -13,7 +13,8 @@
         v-close-popup
         clickable
         :active="auth.currentUser?.status === option.value"
-        @click="auth.setStatus(option.value)"
+        :disable="saving"
+        @click="updateStatus(option.value)"
       >
         <q-item-section avatar>
           <q-icon :name="option.icon" :color="option.color" />
@@ -31,7 +32,8 @@
         v-close-popup
         clickable
         :active="(auth.currentUser?.notificationPreference ?? 'all') === option.value"
-        @click="auth.setNotificationPreference(option.value)"
+        :disable="saving"
+        @click="updatePreference(option.value)"
       >
         <q-item-section avatar>
           <q-icon :name="option.icon" />
@@ -56,11 +58,40 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
+import { Notify } from 'quasar';
+import { useChatStore } from '@/stores/chat-store';
 import { useAuthStore } from '@/stores/auth-store';
 import type { NotificationPreference, UserStatus } from '@/types/user';
 
 const auth = useAuthStore();
+const chat = useChatStore();
+const saving = ref(false);
+
+async function saveSetting(update: () => Promise<void>) {
+  if (saving.value) return;
+  saving.value = true;
+  try {
+    await update();
+  } catch (error) {
+    Notify.create({
+      type: 'negative',
+      message: error instanceof Error ? error.message : 'Unable to save settings.',
+    });
+  } finally {
+    saving.value = false;
+  }
+}
+
+function updateStatus(status: UserStatus) {
+  return saveSetting(() => chat.updateStatus(status));
+}
+
+function updatePreference(preference: NotificationPreference) {
+  return saveSetting(() =>
+    chat.updateNotificationPreference(preference === 'mentions' ? 'mention' : 'all'),
+  );
+}
 const emit = defineEmits<{ logout: [] }>();
 const notificationOptions: {
   value: NotificationPreference;

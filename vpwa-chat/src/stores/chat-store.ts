@@ -5,7 +5,8 @@ import { useAuthStore } from '@/stores/auth-store';
 import { validateChannelName } from '@/utils/channel-name';
 import { api } from '@/boot/axios';
 import { isAxiosError } from 'axios';
-import { Notify } from 'quasar';
+import { AppVisibility, Notify } from 'quasar';
+import type { UserStatus } from '@/types/user';
 import { getSocket } from '@/boot/socket';
 
 export const useChatStore = defineStore('chat', {
@@ -79,6 +80,37 @@ export const useChatStore = defineStore('chat', {
   },
 
   actions: {
+    applyUserStatus(userId: string, status: UserStatus) {
+      for (const members of Object.values(this.channelMembers)) {
+        const member = members.find((item) => item.id === userId);
+        if (member) member.status = status;
+      }
+      const auth = useAuthStore();
+      if (auth.currentUser?.id === userId) auth.currentUser.status = status;
+    },
+
+    async updateStatus(status: UserStatus) {
+      const auth = useAuthStore();
+      const userId = auth.currentUser?.id;
+      const token = auth.token;
+      if (!userId || !token) return;
+      const { data } = await api.patch<{ status: UserStatus }>('/users/me/status', { status });
+      if (auth.token === token) this.applyUserStatus(userId, data.status);
+    },
+
+    async updateNotificationPreference(notificationPreference: 'all' | 'mention') {
+      const auth = useAuthStore();
+      const token = auth.token;
+      if (!auth.currentUser || !token) return;
+      const { data } = await api.patch<{ notificationPreference: 'all' | 'mention' }>(
+        '/users/me/preferences', { notificationPreference },
+      );
+      if (auth.token === token && auth.currentUser) {
+        auth.currentUser.notificationPreference =
+          data.notificationPreference === 'mention' ? 'mentions' : 'all';
+      }
+    },
+
     joinChannelRoom(channelId: string) {
       getSocket()?.emit('channel:join', channelId);
     },
@@ -111,11 +143,25 @@ export const useChatStore = defineStore('chat', {
         }
         if (this.activeChannel) this.activeChannel.lastMessageAt = message.createdAt;
       });
+      socket.on('user:status-changed', (data: { userId: string; status: UserStatus }) => {
+        this.applyUserStatus(data.userId, data.status);
+      });
+      socket.on('notification:message', (message: Message) => {
+        if (AppVisibility.appVisible) return;
+        Notify.create({
+          type: 'info',
+          icon: 'chat',
+          message: `${message.author?.nickName || 'Someone'}: ${message.text.substring(0, 40)}...`,
+          timeout: 3000,
+        });
+      });
       socket.on('notification:mention', (message: Message) => {
+        if (AppVisibility.appVisible) return;
         Notify.create({
           type: 'warning',
           icon: 'alternate_email',
-          message: `${message.author.nickName}: ${message.text}`,
+          message: `${message.author?.nickName || 'Someone'} mentioned you: ${message.text.substring(0, 40)}...`,
+          timeout: 5000,
           actions: [{ label: 'Open', handler: () => this.selectChannel(message.channelId) }],
         });
       });
@@ -171,6 +217,7 @@ export const useChatStore = defineStore('chat', {
               .map((member) => ({
                 id: member.user.id,
                 nickName: member.user.nickName,
+                status: member.user.status,
                 isOwner: channel.ownerId === member.user.id,
               })),
           ]),
@@ -340,7 +387,7 @@ export const useChatStore = defineStore('chat', {
         this.invalidateChannelListRequest();
         this.channelsUserId = user.id;
         this.channels = [channel, ...this.channels.filter((item) => item.id !== channel.id)];
-        this.channelMembers[channel.id] = [{ id: user.id, nickName: user.nickName, isOwner: true }];
+        this.channelMembers[channel.id] = [{ id: user.id, nickName: user.nickName, isOwner: true, status: user.status }];
         this.activeChannelId = channel.id;
       }
       return channel;

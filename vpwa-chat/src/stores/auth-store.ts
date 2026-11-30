@@ -1,5 +1,5 @@
 import { acceptHMRUpdate, defineStore } from 'pinia';
-import type { NotificationPreference, User } from '@/types/user';
+import type { User } from '@/types/user';
 import { isAxiosError } from 'axios';
 import { api, TOKEN_STORAGE_KEY } from '@/boot/axios';
 import { connectSocket, disconnectSocket } from '@/boot/socket';
@@ -20,8 +20,6 @@ interface AuthResponse {
   token: string;
 }
 
-// Preserve the visual settings locally until profile updates have an API endpoint.
-const SETTINGS_KEY = 'vpwa-chat.userSettings';
 function toUser(user: ApiUser): User {
   return {
     ...user,
@@ -45,22 +43,6 @@ export const useAuthStore = defineStore('auth', {
   actions: {
     setCurrentUser(data: ApiUser) {
       const user = toUser(data);
-      try {
-        const settings = JSON.parse(
-          localStorage.getItem(`${SETTINGS_KEY}.${user.id}`) ?? 'null',
-        ) as { status?: User['status']; notificationPreference?: NotificationPreference } | null;
-        if (settings?.status && ['online', 'dnd', 'offline'].includes(settings.status)) {
-          user.status = settings.status;
-        }
-        if (
-          settings?.notificationPreference === 'all' ||
-          settings?.notificationPreference === 'mentions'
-        ) {
-          user.notificationPreference = settings.notificationPreference;
-        }
-      } catch {
-        localStorage.removeItem(`${SETTINGS_KEY}.${user.id}`);
-      }
       this.currentUser = user;
       this.users = [user];
       this.sessionError = '';
@@ -118,27 +100,6 @@ export const useAuthStore = defineStore('auth', {
       } finally {
         this.clearSession();
       }
-    },
-
-    persistSession() {
-      if (!this.currentUser) return;
-      const { id, status, notificationPreference } = this.currentUser;
-      localStorage.setItem(
-        `${SETTINGS_KEY}.${id}`,
-        JSON.stringify({ status, notificationPreference }),
-      );
-    },
-
-    setStatus(status: User['status']) {
-      if (!this.currentUser) return;
-      this.currentUser.status = status;
-      this.persistSession();
-    },
-
-    setNotificationPreference(preference: NotificationPreference) {
-      if (!this.currentUser) return;
-      this.currentUser.notificationPreference = preference;
-      this.persistSession();
     },
   },
 });

@@ -40,7 +40,7 @@ export default class ChannelsController {
       })
       .preload('members', (query) => {
         query.where('is_banned', false)
-          .preload('user', (memberUser) => memberUser.select('id', 'nick_name'))
+          .preload('user', (memberUser) => memberUser.select('id', 'nick_name', 'status'))
       })
       .orderBy('created_at', 'desc')
 

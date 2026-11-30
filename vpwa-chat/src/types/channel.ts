@@ -1,3 +1,5 @@
+import type { UserStatus } from '@/types/user';
+
 export interface Channel {
   id: string;
   name: string;
@@ -13,7 +15,7 @@ export interface ApiChannel extends Omit<Channel, 'memberIds'> {
   members: {
     userId: string;
     isBanned: boolean;
-    user: { id: string; nickName: string };
+    user: { id: string; nickName: string; status: UserStatus };
   }[];
 }
 
@@ -21,6 +23,7 @@ export interface ChannelMemberInfo {
   id: string;
   nickName: string;
   isOwner: boolean;
+  status: UserStatus;
 }
 
 // Pending invitations do not grant membership until accepted.
