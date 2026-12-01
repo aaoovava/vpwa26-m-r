@@ -49,8 +49,8 @@ async function onScroll() {
   if (!el || !channelId || isLoadingOlder.value || el.scrollTop > 50) return;
   if (chat.messagesRequestId || !chat.hasMoreMessages || !cursor) return;
 
-  const oldHeight = el.scrollHeight;
-  const oldTop = el.scrollTop;
+  const first = el.querySelector<HTMLElement>('.message');
+  const firstTop = first?.getBoundingClientRect().top;
   isLoadingOlder.value = true;
   try {
     await chat.fetchMessages(channelId, cursor);
@@ -61,7 +61,9 @@ async function onScroll() {
     isLoadingOlder.value = false;
     await nextTick();
     if (scrollContainer.value === el && el.isConnected && chat.activeChannelId === channelId) {
-      el.scrollTop = oldTop + el.scrollHeight - oldHeight;
+      if (first && firstTop !== undefined) {
+        el.scrollTop += first.getBoundingClientRect().top - firstTop;
+      }
     }
   }
 }
