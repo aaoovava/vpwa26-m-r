@@ -5,9 +5,10 @@ import { useAuthStore } from '@/stores/auth-store';
 import { validateChannelName } from '@/utils/channel-name';
 import { api } from '@/boot/axios';
 import { isAxiosError } from 'axios';
-import { AppVisibility, Notify } from 'quasar';
 import type { UserStatus } from '@/types/user';
 import { getSocket } from '@/boot/socket';
+import { notifyMessage } from '@/utils/notifications';
+import { Notify } from 'quasar';
 
 export const useChatStore = defineStore('chat', {
   state: (): {
@@ -124,7 +125,7 @@ export const useChatStore = defineStore('chat', {
       getSocket()?.emit('channel:leave', channelId);
     },
 
-    setupSocketListeners() {
+        setupSocketListeners() {
       const socket = getSocket();
       if (!socket) return;
       // This socket's listeners belong to the chat store; replace them on setup.
@@ -151,28 +152,18 @@ export const useChatStore = defineStore('chat', {
         this.applyUserStatus(data.userId, data.status);
       });
       socket.on('notification:message', (message: Message) => {
-        if (AppVisibility.appVisible) return;
-        Notify.create({
-          type: 'info',
-          icon: 'chat',
-          message: `${message.author?.nickName || 'Someone'}: ${message.text.substring(0, 40)}...`,
-          timeout: 3000,
-        });
+        notifyMessage(message, this.activeChannelId, false, () => this.selectChannel(message.channelId));
       });
       socket.on('notification:mention', (message: Message) => {
-        if (AppVisibility.appVisible) return;
-        Notify.create({
-          type: 'warning',
-          icon: 'alternate_email',
-          message: `${message.author?.nickName || 'Someone'} mentioned you: ${message.text.substring(0, 40)}...`,
-          timeout: 5000,
-          actions: [{ label: 'Open', handler: () => this.selectChannel(message.channelId) }],
-        });
+        notifyMessage(message, this.activeChannelId, true, () => this.selectChannel(message.channelId));
       });
       socket.on('notification:invite', (data: { message: string; channelId: string }) => {
         void this.fetchInvitations(true);
+        const status = useAuthStore().currentUser?.status;
+        if (status === 'dnd' || status === 'offline') return;
         Notify.create({ type: 'positive', message: data.message });
       });
+      // Typing indicator and live draft
       socket.on('user:typing', (data: {
         userId: string;
         nickName: string;
@@ -188,7 +179,6 @@ export const useChatStore = defineStore('chat', {
       });
       if (socket.connected && this.activeChannelId) this.joinChannelRoom(this.activeChannelId);
     },
-
     async fetchChannels(background = false) {
       const auth = useAuthStore();
       const userId = auth.currentUser?.id;
@@ -440,6 +430,7 @@ export const useChatStore = defineStore('chat', {
     async fetchMessages(channelId: string, cursor?: string, background = false) {
       const auth = useAuthStore();
       const token = auth.token;
+      if (useAuthStore().currentUser?.status === 'offline') return;
       if (!token || this.activeChannel?.id !== channelId || this.messagesRequestId) return;
       if (cursor && !this.hasMoreMessages) return;
       const requestId = crypto.randomUUID();

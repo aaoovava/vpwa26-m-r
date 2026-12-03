@@ -77,7 +77,7 @@ export default class MessageService {
       await message.load('mentions')
 
       // Notify everyone in the channel room (Chat UI update)
-      io.to(`channel_${channelId}`).emit('message:new', message)
+      io.to(`channel_${channelId}`).except('offline').emit('message:new', message)
 
       // Fetch other members for notifications
       const allMembers = await ChannelMember.query()

@@ -67,7 +67,39 @@ const draft = ref('');
 const inputError = ref('');
 const submitting = ref(false);
 const membersDialogOpen = ref(false);
-onMounted(() => chat.setupSocketListeners());
+
+// NEW: Функція для запиту дозволу на системні сповіщення
+function askNotificationPermission() {
+  if ('Notification' in window && Notification.permission === 'default') {
+    void Notification.requestPermission();
+  }
+}
+
+// NEW: Оновлений onMounted
+onMounted(() => {
+  chat.setupSocketListeners();
+  // Запитуємо дозвіл після першого кліку користувача (вимога сучасних браузерів)
+  window.addEventListener('click', askNotificationPermission, { once: true, capture: true });
+});
+
+// NEW: Слідкуємо за зміною статусу (для відновлення після offline)
+watch(
+  () => auth.currentUser?.status,
+  async (status, oldStatus) => {
+    // Якщо пішли в offline — очищаємо індикатори "хтось пише"
+    if (status === 'offline') chat.typingUsers = {};
+    
+    // Якщо ми досі були offline і повернулися в online/dnd — оновлюємо дані
+    if (oldStatus !== 'offline' || !status || status === 'offline') return;
+
+    await chat.refreshChannels(true);
+    if (chat.activeChannelId) {
+      // Завантажуємо історію заново, щоб заповнити пропущені повідомлення
+      chat.resetMessageView();
+      await chat.fetchMessages(chat.activeChannelId);
+    }
+  },
+);
 
 watch(
   () => [auth.currentUser?.id, auth.token],

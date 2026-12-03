@@ -21,20 +21,23 @@ export default class UsersController {
     user.status = status
     await user.save()
 
-    try {
-      getIo().emit('user:status-changed', {
-        userId: user.id,
-        status: user.status
-      })
-    } catch (e) {
-      console.error('Socket error:', e)
+    const io = getIo()
+    const sockets = io.in(`user_${user.id}`)
+
+    // Якщо користувач стає offline - кидаємо його сокети в кімнату 'offline'
+    if (user.status === UserStatus.OFFLINE) {
+      sockets.socketsJoin('offline')
+    } else {
+      // Якщо повертається в online/dnd - виводимо з кімнати 'offline'
+      sockets.socketsLeave('offline')
     }
-
-
-    return response.ok({
-      message: 'Status updated successfully',
+  
+    io.emit('user:status-changed', {
+      userId: user.id,
       status: user.status
     })
+
+    return response.ok({ message: 'Status updated', status: user.status })
   }
 
    /**
