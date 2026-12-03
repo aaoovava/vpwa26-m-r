@@ -1,13 +1,6 @@
 <template>
   <div>
-    <!-- Reserved height prevents layout shift when the indicator appears -->
-    <div class="typing-indicator text-caption text-grey-7 q-px-sm" aria-live="polite">
-      <div v-for="(user, id) in chat.typingUsers" :key="id">
-        <strong>{{ user.nickName }}</strong> is typing...
-        <span v-if="user.draft" class="text-italic q-ml-sm">"{{ user.draft }}"</span>
-      </div>
-    </div>
-
+    <TypingIndicator />
     <form class="row items-start q-gutter-sm q-pa-sm" @submit.prevent="submit">
       <q-input
         v-model="text"
@@ -39,6 +32,7 @@
 import { onBeforeUnmount, watch } from 'vue';
 import { getSocket } from '@/boot/socket';
 import { useChatStore } from '@/stores/chat-store';
+import TypingIndicator from '@/components/chat/TypingIndicator.vue';
 
 const props = defineProps<{ error?: string; placeholder: string; loading?: boolean }>();
 const text = defineModel<string>({ default: '' });
@@ -82,9 +76,5 @@ function submit() {
 <style scoped>
 .send-button {
   height: 40px;
-}
-
-.typing-indicator {
-  min-height: 20px;
 }
 </style>
