@@ -38,7 +38,6 @@ io.on('connection', (socket: Socket) => {
   const user = socket.data.user
 
   socket.join(`user_${user.id}`)
-  // Якщо юзер зайшов зі статусом offline (наприклад, після F5), додаємо його в кімнату offline
   if (user.status === UserStatus.OFFLINE) socket.join('offline')
 
   socket.on('channel:join', async (channelId: string) => {
@@ -62,7 +61,6 @@ io.on('connection', (socket: Socket) => {
   })
 
   const emitTyping = (channelId: string, isTyping: boolean, draft: string | null) => {
-    // Відправляємо всім, КРІМ тих, хто в кімнаті 'offline'
     socket.to(`channel_${channelId}`).except('offline').emit('user:typing', {
       userId: user.id,
       nickName: user.nickName,
@@ -75,7 +73,6 @@ io.on('connection', (socket: Socket) => {
   socket.on('typing:draft', (p: { channelId: string; text: string }) => emitTyping(p.channelId, true, p.text))
   socket.on('typing:stop', (channelId: string) => emitTyping(channelId, false, null))
 
-  // ВАЖЛИВО: використовуємо 'disconnecting', бо на 'disconnect' socket.rooms вже порожній
   socket.on('disconnecting', () => {
     for (const room of socket.rooms) {
       if (room.startsWith('channel_')) emitTyping(room.slice('channel_'.length), false, null)

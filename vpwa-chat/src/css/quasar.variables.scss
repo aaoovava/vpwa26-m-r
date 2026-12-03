@@ -23,3 +23,74 @@ $positive  : #21BA45;
 $negative  : #C10015;
 $info      : #31CCEC;
 $warning   : #F2C037;
+
+.chat-toast {
+  position: relative;
+  overflow: hidden; // прогрес-бар не вилазить за кути
+  width: 340px;
+  max-width: calc(100vw - 24px);
+  padding: 10px 8px 10px 20px;
+  border-radius: 14px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
+
+  // окрема смужка зліва, не залежить від заокруглення
+  &::before {
+    content: '';
+    position: absolute;
+    top: 12px;
+    bottom: 12px;
+    left: 8px;
+    width: 4px;
+    border-radius: 4px;
+    background: var(--q-primary);
+  }
+
+  // рівне коло
+  .q-notification__icon {
+    flex: 0 0 36px;
+    width: 36px;
+    height: 36px;
+    margin-right: 12px;
+    border-radius: 50%;
+    font-size: 18px;
+    color: white;
+    background: var(--q-primary);
+  }
+
+  .q-notification__message {
+    padding: 0;
+    font-size: 14px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  .q-notification__caption {
+    margin-top: 2px;
+    font-size: 13px;
+    font-weight: 400;
+    opacity: 0.7;
+  }
+
+  .q-notification__actions {
+    margin-left: 8px;
+  }
+
+  .q-notification__progress {
+    color: var(--q-primary);
+  }
+
+  &--mention {
+    &::before {
+      background: var(--q-warning);
+    }
+
+    .q-notification__icon {
+      color: $dark;
+      background: var(--q-warning);
+    }
+
+    .q-notification__progress {
+      color: var(--q-warning);
+    }
+  }
+}

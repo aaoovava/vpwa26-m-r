@@ -24,14 +24,12 @@ export default class UsersController {
     const io = getIo()
     const sockets = io.in(`user_${user.id}`)
 
-    // Якщо користувач стає offline - кидаємо його сокети в кімнату 'offline'
     if (user.status === UserStatus.OFFLINE) {
       sockets.socketsJoin('offline')
     } else {
-      // Якщо повертається в online/dnd - виводимо з кімнати 'offline'
+
       sockets.socketsLeave('offline')
     }
-  
     io.emit('user:status-changed', {
       userId: user.id,
       status: user.status

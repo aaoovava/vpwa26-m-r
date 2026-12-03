@@ -9,19 +9,17 @@ export function notifyMessage(
 ) {
   const hidden = !AppVisibility.appVisible;
 
-  // Якщо вкладка активна і ми в цьому ж каналі — нічого не робимо
   if (!hidden && message.channelId === activeChannelId) return;
 
   const author = message.author?.nickName || 'Someone';
   const title = isMention ? `${author} mentioned you` : author;
   const body = message.text.length > 50 ? `${message.text.slice(0, 50)}...` : message.text;
 
-  // 1. Системне сповіщення (якщо вкладка прихована)
   if (hidden && 'Notification' in window && Notification.permission === 'granted') {
     const notification = new Notification(title, {
       body,
       icon: '/icons/favicon-128x128.png',
-      tag: message.id, // Запобігає дублюванню сповіщень
+      tag: message.id,
     });
     notification.onclick = () => {
       window.focus();
@@ -31,13 +29,20 @@ export function notifyMessage(
     return;
   }
 
-  // 2. Внутрішній тост (якщо вкладка активна, але ми в іншому каналі)
   Notify.create({
-    type: isMention ? 'warning' : 'info',
     message: title,
     caption: body,
+    icon: isMention ? 'alternate_email' : 'chat_bubble',
+    color: 'white',
+    textColor: 'dark',
+    classes: isMention ? 'chat-toast chat-toast--mention' : 'chat-toast',
     position: 'top-right',
     timeout: 4000,
-    actions: [{ label: 'Open', color: 'black', handler: open }],
+    progress: true,
+    group: false,
+    actions: [
+      { label: 'Open', color: 'primary', noCaps: true, handler: open },
+      { icon: 'close', color: 'grey-7', round: true, dense: true, 'aria-label': 'Close' },
+    ],
   });
 }
