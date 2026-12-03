@@ -1,6 +1,10 @@
 <template>
-  <q-page class="q-pa-md">
-    <q-banner v-if="chat.messagesError" class="bg-red-1 text-negative q-mb-md" role="alert">
+  <q-page class="chat-page q-pa-md" :style-fn="chatPageStyle">
+    <q-banner
+      v-if="chat.messagesError"
+      class="bg-red-1 text-negative q-mb-md col-auto"
+      role="alert"
+    >
       {{ chat.messagesError }}
       <template v-if="chat.activeChannel" #action>
         <q-btn
@@ -11,24 +15,26 @@
         />
       </template>
     </q-banner>
-    <div v-if="chat.activeChannel">
-      <h1 class="text-h6 q-mt-none q-mb-sm channel-name">
-        <q-icon :name="chat.activeChannel.isPrivate ? 'lock' : 'tag'" class="q-mr-xs" />
-        {{ chat.activeChannel.name }}
-      </h1>
-      <p class="text-grey-7">
-        {{ chat.activeChannel.isPrivate ? 'Private channel' : 'Public channel' }}
-      </p>
-      <q-btn
-        outline
-        color="warning"
-        text-color="dark"
-        icon="history"
-        label="Demo: simulate 30 days of inactivity"
-        class="q-mb-md"
-        @click="openSimulation"
-      />
-      <q-separator />
+    <div v-if="chat.activeChannel" class="channel-content">
+      <div class="col-auto">
+        <h1 class="text-h6 q-mt-none q-mb-sm channel-name">
+          <q-icon :name="chat.activeChannel.isPrivate ? 'lock' : 'tag'" class="q-mr-xs" />
+          {{ chat.activeChannel.name }}
+        </h1>
+        <p class="text-grey-7">
+          {{ chat.activeChannel.isPrivate ? 'Private channel' : 'Public channel' }}
+        </p>
+        <q-btn
+          outline
+          color="warning"
+          text-color="dark"
+          icon="history"
+          label="Demo: simulate 30 days of inactivity"
+          class="q-mb-md"
+          @click="openSimulation"
+        />
+        <q-separator />
+      </div>
       <div v-if="chat.messagesLoading" class="q-mt-md" role="status">
         <q-spinner color="primary" class="q-mr-sm" />Loading messages...
       </div>
@@ -80,6 +86,11 @@ const chat = useChatStore();
 const simulationOpen = ref(false);
 const simulationChannelId = ref<string | null>(null);
 const simulationError = ref('');
+
+function chatPageStyle(offset: number, height: number) {
+  // Quasar supplies the combined height of the app header and footer.
+  return { height: height ? `${height - offset}px` : `calc(100dvh - ${offset}px)` };
+}
 const simulating = ref(false);
 
 function openSimulation() {
@@ -105,6 +116,17 @@ async function simulateInactivity() {
 </script>
 
 <style scoped>
+.chat-page,
+.channel-content {
+  display: flex;
+  flex-direction: column;
+}
+
+.channel-content {
+  flex: 1;
+  min-height: 0;
+}
+
 .channel-name {
   overflow-wrap: anywhere;
 }

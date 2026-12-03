@@ -10,11 +10,11 @@
   >
     <div
       v-if="isLoadingOlder"
-      class="text-center q-py-sm"
+      class="older-messages-loader"
       role="status"
       aria-label="Loading older messages"
     >
-      <q-spinner color="primary" size="2em" />
+      <q-spinner class="q-mt-sm" color="primary" size="2em" />
     </div>
     <p v-if="messages.length === 0" class="text-grey-7">No messages yet. Start the conversation!</p>
     <q-chat-message
@@ -50,22 +50,29 @@ async function onScroll() {
   if (chat.messagesRequestId || !chat.hasMoreMessages || !cursor) return;
 
   const first = el.querySelector<HTMLElement>('.message');
-  const firstTop = first?.getBoundingClientRect().top;
+  const firstOffset = first ? messageOffset(first, el) : null;
   isLoadingOlder.value = true;
   try {
     await chat.fetchMessages(channelId, cursor);
   } finally {
     // Finish message watchers while automatic scrolling is still suppressed.
     await nextTick();
-    // Remove the spinner before measuring the final height.
-    isLoadingOlder.value = false;
-    await nextTick();
     if (scrollContainer.value === el && el.isConnected && chat.activeChannelId === channelId) {
-      if (first && firstTop !== undefined) {
-        el.scrollTop += first.getBoundingClientRect().top - firstTop;
+      if (first && firstOffset !== null) {
+        el.scrollTop += messageOffset(first, el) - firstOffset;
       }
     }
+    isLoadingOlder.value = false;
   }
+}
+
+function messageOffset(message: HTMLElement, container: HTMLElement) {
+  // Measure inside the scrollable content so scrolling during the request is preserved.
+  return (
+    message.getBoundingClientRect().top -
+    container.getBoundingClientRect().top +
+    container.scrollTop
+  );
 }
 
 function isNearBottom(threshold = 150): boolean {
@@ -112,13 +119,26 @@ function bgColor(message: Message): string {
 
 <style scoped>
 .messages-container {
-  max-height: 60vh;
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
   overflow-anchor: none;
+  overscroll-behavior-y: contain;
+  user-select: none;
+}
+
+.older-messages-loader {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  height: 0;
+  text-align: center;
+  pointer-events: none;
 }
 
 .message {
   overflow-wrap: anywhere;
   white-space: pre-wrap;
+  user-select: text;
 }
 </style>
