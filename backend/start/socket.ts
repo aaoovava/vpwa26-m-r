@@ -5,6 +5,7 @@ import { Secret } from '@adonisjs/core/helpers'
 import User from '#models/user'
 import ChannelMember from '#models/channel_member'
 import { UserStatus } from '#enums/user_status'
+import { addConnection, removeConnection } from '#services/presence'
 
 let io: Server | undefined
 
@@ -34,53 +35,63 @@ app.ready(async () => {
     }
   })
 
-io.on('connection', (socket: Socket) => {
-  const user = socket.data.user
+  io.on('connection', (socket: Socket) => {
+    const user = socket.data.user
 
-  socket.join(`user_${user.id}`)
-  if (user.status === UserStatus.OFFLINE) socket.join('offline')
-
-  socket.on('channel:join', async (channelId: string) => {
-    if (!channelId || typeof channelId !== 'string') return
-
-    const member = await ChannelMember.query()
-      .where('channel_id', channelId)
-      .where('user_id', user.id)
-      .where('is_banned', false)
-      .first()
-
-    if (!member) {
-      socket.emit('error:message', 'You are not a member of this channel.')
-      return
+    if (addConnection(user.id)) {
+      io?.emit('user:status-changed', { userId: user.id, status: user.status })
     }
-    socket.join(`channel_${channelId}`)
-  })
 
-  socket.on('channel:leave', (channelId: string) => {
-    socket.leave(`channel_${channelId}`)
-  })
+    socket.join(`user_${user.id}`)
+    if (user.status === UserStatus.OFFLINE) socket.join('offline')
 
-  const emitTyping = (channelId: string, isTyping: boolean, draft: string | null) => {
-    socket.to(`channel_${channelId}`).except('offline').emit('user:typing', {
-      userId: user.id,
-      nickName: user.nickName,
-      isTyping,
-      draft,
+    socket.on('channel:join', async (channelId: string) => {
+      if (!channelId || typeof channelId !== 'string') return
+
+      const member = await ChannelMember.query()
+        .where('channel_id', channelId)
+        .where('user_id', user.id)
+        .where('is_banned', false)
+        .first()
+
+      if (!member) {
+        socket.emit('error:message', 'You are not a member of this channel.')
+        return
+      }
+      socket.join(`channel_${channelId}`)
     })
-  }
 
-  socket.on('typing:start', (channelId: string) => emitTyping(channelId, true, null))
-  socket.on('typing:draft', (p: { channelId: string; text: string }) => emitTyping(p.channelId, true, p.text))
-  socket.on('typing:stop', (channelId: string) => emitTyping(channelId, false, null))
+    socket.on('channel:leave', (channelId: string) => {
+      socket.leave(`channel_${channelId}`)
+    })
 
-  socket.on('disconnecting', () => {
-    for (const room of socket.rooms) {
-      if (room.startsWith('channel_')) emitTyping(room.slice('channel_'.length), false, null)
+    const emitTyping = (channelId: string, isTyping: boolean, draft: string | null) => {
+      socket.to(`channel_${channelId}`).except('offline').emit('user:typing', {
+        userId: user.id,
+        nickName: user.nickName,
+        isTyping,
+        draft,
+      })
     }
-  })
-})
 
-  console.log(' WebSockets initialized')
+    socket.on('typing:start', (channelId: string) => emitTyping(channelId, true, null))
+    socket.on('typing:draft', (p: { channelId: string; text: string }) => emitTyping(p.channelId, true, p.text))
+    socket.on('typing:stop', (channelId: string) => emitTyping(channelId, false, null))
+
+    socket.on('disconnecting', () => {
+      for (const room of socket.rooms) {
+        if (room.startsWith('channel_')) emitTyping(room.slice('channel_'.length), false, null)
+      }
+    })
+
+    socket.on('disconnect', () => {
+      removeConnection(user.id, () => {
+        io?.emit('user:status-changed', { userId: user.id, status: UserStatus.OFFLINE })
+      })
+    })
+  })
+
+  console.log('WebSockets initialized')
 })
 
 export function getIo(): Server {

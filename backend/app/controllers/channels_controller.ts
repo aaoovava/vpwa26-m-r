@@ -4,6 +4,7 @@ import ChannelMember from '#models/channel_member'
 import { DateTime } from 'luxon'
 import db from '@adonisjs/lucid/services/db'
 import ChannelService from '#services/channel_service'
+import { visibleStatus } from '#services/presence'
 
 const channelService = new ChannelService()
 
@@ -44,7 +45,19 @@ export default class ChannelsController {
       })
       .orderBy('created_at', 'desc')
 
-    return response.ok(channels)
+      const result = channels.map((channel) => {
+      const channelJson = channel.toJSON()
+      if (channelJson.members) {
+        channelJson.members.forEach((member: any) => {
+          if (member.user) {
+            member.user.status = visibleStatus(member.user.id, member.user.status)
+          }
+        })
+      }
+      return channelJson
+    })
+
+    return response.ok(result)
   }
 
   /**

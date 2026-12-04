@@ -125,7 +125,7 @@ export const useChatStore = defineStore('chat', {
       getSocket()?.emit('channel:leave', channelId);
     },
 
-        setupSocketListeners() {
+    setupSocketListeners() {
       const socket = getSocket();
       if (!socket) return;
       // This socket's listeners belong to the chat store; replace them on setup.
@@ -134,7 +134,6 @@ export const useChatStore = defineStore('chat', {
       socket.on('connect', () => {
         this.typingUsers = {};
         if (this.activeChannelId) this.joinChannelRoom(this.activeChannelId);
-        // Recover updates missed while the connection was unavailable.
         void this.refreshChannels(true);
         if (this.activeChannelId) void this.fetchMessages(this.activeChannelId, undefined, true);
       });
