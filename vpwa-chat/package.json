@@ -1,7 +1,7 @@
 {
   "name": "vpwa-chat",
   "version": "0.0.1",
-  "description": "A Quasar Project",
+  "description": "Real-time chat for VPWA",
   "productName": "VPWA Chat",
   "author": "aaoovava <wasiliylolita6@gmail.com>",
   "type": "module",
@@ -11,6 +11,7 @@
     "lint:check": "prettier \"**/*.{js,ts,vue,css,scss,html,md,json}\" --ignore-path .gitignore && eslint -c ./eslint.config.js \"./src*/**/*.{ts,js,cjs,mjs,vue}\"",
     "dev": "quasar dev",
     "build": "quasar build",
+    "build:pwa": "quasar build -m pwa",
     "typecheck": "vue-tsc --noEmit",
     "postinstall": "quasar prepare --silent"
   },

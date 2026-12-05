@@ -33,6 +33,16 @@ pnpm run lint:check
 quasar build
 ```
 
+### Build and try the installable app locally
+
+```bash
+pnpm run build:pwa
+python3 -m http.server 9000 --bind 127.0.0.1 --directory dist/pwa
+```
+
+With the backend running, open `http://localhost:9000` in Chrome and use the install
+option in the address bar. Stop the frontend dev server first if it already uses that port.
+
 ### Customize the configuration
 
 See [Configuring quasar.config.js](https://v2.quasar.dev/quasar-cli-vite/quasar-config-file).

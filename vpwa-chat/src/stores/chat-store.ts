@@ -140,6 +140,13 @@ export const useChatStore = defineStore('chat', {
       socket.on('disconnect', () => {
         this.typingUsers = {};
       });
+      socket.on('channel:removed', ({ channelId }: { channelId: string }) => {
+        const loadingChannels = !!this.channelsRequestId;
+        this.removeChannelLocally(channelId);
+        // Replace in-flight snapshots that may still include the channel or invitation.
+        if (loadingChannels) void this.fetchChannels(true);
+        if (this.invitationsRequestId) void this.fetchInvitations(true);
+      });
       socket.on('message:new', (message: Message) => {
         if (message.channelId !== this.activeChannelId) return;
         if (!this.messages.some((item) => item.id === message.id)) {
@@ -262,16 +269,6 @@ export const useChatStore = defineStore('chat', {
         (invitation) => invitation.channelId !== channelId,
       );
       if (this.activeChannelId === channelId) this.activeChannelId = null;
-    },
-
-    async simulateChannelInactivity(channelId: string) {
-      const auth = useAuthStore();
-      const token = auth.token;
-      if (!this.myChannels.some((channel) => channel.id === channelId)) {
-        throw new Error('Select a channel you belong to.');
-      }
-      await api.post(`/channels/${channelId}/simulate-inactivity`);
-      if (auth.token === token) this.removeChannelLocally(channelId);
     },
 
     async refreshChannels(background = false) {

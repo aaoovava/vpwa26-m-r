@@ -4,9 +4,21 @@ import ChannelInvitation from '#models/channel_invitation'
 import KickVote from '#models/kick_vote'
 import User from '#models/user'
 import db from '@adonisjs/lucid/services/db'
-import { getIo } from '#start/socket'
+import { getIo, notifyChannelRemoved } from '#start/socket'
 
 export default class ChannelService {
+  async deleteChannel(channelId: string) {
+    await db.transaction(async (trx) => {
+      const channel = await Channel.query({ client: trx }).where('id', channelId).forUpdate().firstOrFail()
+      // Deletion also removes invitations and memberships. Capture the recipients first.
+      const members = await ChannelMember.query({ client: trx }).where('channel_id', channelId).select('userId')
+      const invitations = await ChannelInvitation.query({ client: trx }).where('channel_id', channelId).select('inviteeId')
+      const recipients = [...new Set([...members.map((m) => m.userId), ...invitations.map((i) => i.inviteeId)])]
+      await channel.delete()
+      trx.after('commit', () => notifyChannelRemoved(channelId, recipients))
+    })
+  }
+
   /**
    * Join an existing channel or create a new one.
    */
@@ -208,6 +220,7 @@ export default class ChannelService {
         .where('invitee_id', target.id)
         .delete()
 
+      trx.after('commit', () => notifyChannelRemoved(channelId, [target.id]))
       return { message: 'User revoked from the channel.' }
     })
   }
@@ -279,6 +292,7 @@ export default class ChannelService {
           .where('channel_id', channel.id)
           .where('invitee_id', target.id)
           .delete()
+        trx.after('commit', () => notifyChannelRemoved(channelId, [target.id]))
         return { message: isOwner ? 'User has been banned by owner.' : "User has been banned. (3 votes reached)" }
       }
 

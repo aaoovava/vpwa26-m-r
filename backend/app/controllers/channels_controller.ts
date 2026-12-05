@@ -5,6 +5,7 @@ import { DateTime } from 'luxon'
 import db from '@adonisjs/lucid/services/db'
 import ChannelService from '#services/channel_service'
 import { visibleStatus } from '#services/presence'
+import { notifyChannelRemoved } from '#start/socket'
 
 const channelService = new ChannelService()
 
@@ -109,11 +110,17 @@ export default class ChannelsController {
     const channel = await Channel.findOrFail(params.id)
 
     if (channel.ownerId === user.id) {
-      await channel.delete()
+      await channelService.deleteChannel(channel.id)
       return response.ok({ message: 'Channel deleted because the owner left' })
     }
 
-    await ChannelMember.query().where('channel_id', channel.id).where('user_id', user.id).delete()
+    const removed = await ChannelMember.query()
+      .where('channel_id', channel.id)
+      .where('user_id', user.id)
+      .where('is_banned', false)
+      .returning('user_id')
+      .delete()
+    if (removed.length) notifyChannelRemoved(channel.id, [user.id])
     return response.ok({ message: 'Left channel successfully' })
   }
 
@@ -128,7 +135,7 @@ export default class ChannelsController {
     const channel = await Channel.findOrFail(params.id)
     if (channel.ownerId !== user.id) return response.forbidden({ message: 'Only the owner can delete this channel' })
 
-    await channel.delete()
+    await channelService.deleteChannel(channel.id)
     return response.ok({ message: 'Channel deleted' })
   }
 

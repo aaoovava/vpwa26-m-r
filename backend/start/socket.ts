@@ -66,6 +66,7 @@ app.ready(async () => {
     })
 
     const emitTyping = (channelId: string, isTyping: boolean, draft: string | null) => {
+      if (!socket.rooms.has(`channel_${channelId}`)) return
       socket.to(`channel_${channelId}`).except('offline').emit('user:typing', {
         userId: user.id,
         nickName: user.nickName,
@@ -97,4 +98,11 @@ app.ready(async () => {
 export function getIo(): Server {
   if (!io) throw new Error('Socket.io is not initialized yet')
   return io
+}
+
+export function notifyChannelRemoved(channelId: string, userIds: string[]) {
+  if (!io || !userIds.length) return
+  const recipients = io.in(userIds.map((id) => `user_${id}`))
+  recipients.socketsLeave(`channel_${channelId}`)
+  recipients.emit('channel:removed', { channelId })
 }
