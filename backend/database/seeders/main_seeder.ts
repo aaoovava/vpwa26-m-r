@@ -8,7 +8,7 @@ import { NotificationPreference } from '#enums/notification_preference'
 
 export default class extends BaseSeeder {
   async run() {
-    // 1. Створюємо користувачів (пароль: 'password123')
+
     const password = 'password123' // User model hashes passwords automatically
 
     const roman = await User.create({
@@ -44,7 +44,7 @@ export default class extends BaseSeeder {
       notificationPreference: NotificationPreference.MENTION,
     })
 
-    // 2. Створюємо канали
+
     const general = await Channel.create({
       id: randomUUID(),
       name: 'general',
@@ -59,12 +59,12 @@ export default class extends BaseSeeder {
       ownerId: roman.id,
     })
 
-    // 3. Додаємо учасників
+
     await ChannelMember.createMany([
       { id: randomUUID(), channelId: general.id, userId: matej.id },
       { id: randomUUID(), channelId: general.id, userId: roman.id },
       { id: randomUUID(), channelId: general.id, userId: carol.id },
-      
+
       { id: randomUUID(), channelId: project.id, userId: roman.id },
       { id: randomUUID(), channelId: project.id, userId: matej.id },
     ])
